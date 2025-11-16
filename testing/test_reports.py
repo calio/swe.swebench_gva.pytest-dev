@@ -242,6 +242,55 @@ class TestReportSerialization:
         ):
             TestReport._from_json(data)
 
+    def test_chained_exception_serialization(self, testdir):
+        """Test that chained exceptions are properly serialized and deserialized."""
+        testdir.makepyfile(
+            """
+            def test_chained_exception_with_from():
+                try:
+                    try:
+                        raise ValueError(11)
+                    except Exception as e1:
+                        raise ValueError(12) from e1
+                except Exception as e2:
+                    raise ValueError(13) from e2
+
+            def test_chained_exception_without_from():
+                try:
+                    try:
+                        raise ValueError(21)
+                    except Exception:
+                        raise ValueError(22)
+                except Exception:
+                    raise ValueError(23)
+        """
+        )
+        reprec = testdir.inline_run()
+        reports = reprec.getreports("pytest_runtest_logreport")
+        
+        # Find the failed test reports
+        failed_reports = [r for r in reports if r.outcome == "failed"]
+        assert len(failed_reports) == 2
+        
+        for rep in failed_reports:
+            # Verify the original report has an ExceptionChainRepr
+            from _pytest._code.code import ExceptionChainRepr
+            assert isinstance(rep.longrepr, ExceptionChainRepr)
+            assert len(rep.longrepr.chain) == 3
+            
+            # Serialize and deserialize
+            d = rep._to_json()
+            assert "chain" in d["longrepr"]
+            assert len(d["longrepr"]["chain"]) == 3
+            
+            # Deserialize and verify
+            a = TestReport._from_json(d)
+            assert isinstance(a.longrepr, ExceptionChainRepr)
+            assert len(a.longrepr.chain) == 3
+            
+            # Verify the longreprtext is the same
+            assert rep.longreprtext == a.longreprtext
+
 
 class TestHooks:
     """Test that the hooks are working correctly for plugins"""
