@@ -292,3 +292,29 @@ def test_setup_show_with_KeyboardInterrupt_in_test(testdir):
         ]
     )
     assert result.ret == ExitCode.INTERRUPTED
+
+
+def test_show_fixtures_with_bytes_parameters(testdir, mode):
+    """Test that bytes parameters don't cause BytesWarning with --setup-show."""
+    testdir.makeconftest(
+        '''
+        import pytest
+        @pytest.fixture(params=[b'Hello World'])
+        def data():
+            """fixture with bytes parameter"""
+        '''
+    )
+    p = testdir.makepyfile(
+        '''
+        import pytest
+        def test_data(data):
+            pass
+    '''
+    )
+
+    result = testdir.runpytest(mode, p)
+    assert result.ret == 0
+
+    result.stdout.fnmatch_lines(
+        ["*SETUP    F data?b'Hello World'?"]
+    )
