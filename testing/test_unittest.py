@@ -1438,3 +1438,51 @@ def test_do_cleanups_on_teardown_failure(pytester: Pytester) -> None:
     passed, skipped, failed = reprec.countoutcomes()
     assert failed == 2
     assert passed == 1
+
+
+def test_unittest_fixtures_are_private(pytester: Pytester) -> None:
+    """Test that unittest setUpClass/tearDownClass fixtures are private (start with _)
+    and are hidden from --fixtures output unless -v is used.
+    
+    Regression test for issue where unittest fixtures were no longer private in v6.2.0.
+    """
+    testpath = pytester.makepyfile(
+        """
+        import unittest
+        class MyTestCase(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls):
+                pass
+            
+            @classmethod
+            def tearDownClass(cls):
+                pass
+            
+            def setUp(self):
+                pass
+            
+            def tearDown(self):
+                pass
+            
+            def test_one(self):
+                pass
+    """
+    )
+    
+    # Without -v flag, unittest fixtures should be hidden
+    result = pytester.runpytest("--fixtures", testpath)
+    result.stdout.no_fnmatch_line("*unittest_setUpClass_fixture*")
+    result.stdout.no_fnmatch_line("*unittest_tearDownClass_fixture*")
+    result.stdout.no_fnmatch_line("*unittest_setup_method_fixture*")
+    result.stdout.no_fnmatch_line("*unittest_teardown_method_fixture*")
+    
+    # With -v flag, unittest fixtures should be visible
+    result = pytester.runpytest("--fixtures", "-v", testpath)
+    result.stdout.fnmatch_lines(
+        [
+            "*_unittest_setUpClass_fixture_MyTestCase*",
+            "*_unittest_tearDownClass_fixture_MyTestCase*",
+            "*_unittest_setup_method_fixture_MyTestCase*",
+            "*_unittest_teardown_method_fixture_MyTestCase*",
+        ]
+    )
