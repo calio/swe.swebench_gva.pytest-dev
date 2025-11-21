@@ -1,0 +1,63 @@
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index 773f545af..a2e000bab 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -122,7 +122,9 @@ class TestCaseFunction(Function):
+ 
+     def teardown(self):
+         if self._explicit_tearDown is not None:
+-            self._explicit_tearDown()
++            # only call tearDown if the test was not skipped
++            if not self._store.get(skipped_by_mark_key, False):
++                self._explicit_tearDown()
+             self._explicit_tearDown = None
+         self._testcase = None
+         self._obj = None
+diff --git a/testing/test_unittest.py b/testing/test_unittest.py
+index 83f1b6b2a..c07f9522e 100644
+--- a/testing/test_unittest.py
++++ b/testing/test_unittest.py
+@@ -1193,6 +1193,43 @@ def test_pdb_teardown_called(testdir, monkeypatch):
+     ]
+ 
+ 
++def test_pdb_teardown_not_called_on_skipped(testdir, monkeypatch):
++    """Ensure tearDown() is NOT called when a test is skipped, even with --pdb.
++
++    Regression test for issue where tearDown was being called on skipped tests
++    when running with --pdb flag.
++    """
++    teardowns = []
++    monkeypatch.setattr(
++        pytest, "test_pdb_teardown_not_called_on_skipped_teardowns", teardowns, raising=False
++    )
++
++    testdir.makepyfile(
++        """
++        import unittest
++        import pytest
++
++        class MyTestCase(unittest.TestCase):
++
++            def tearDown(self):
++                pytest.test_pdb_teardown_not_called_on_skipped_teardowns.append(self.id())
++
++            @unittest.skip("skipping this test")
++            def test_skipped(self):
++                pass
++
++            def test_normal(self):
++                pass
++    """
++    )
++    result = testdir.runpytest_inprocess("--pdb")
++    result.stdout.fnmatch_lines("* 1 skipped, 1 passed in *")
++    # tearDown should only be called for the normal test, not the skipped one
++    assert teardowns == [
++        "test_pdb_teardown_not_called_on_skipped.MyTestCase.test_normal",
++    ]
++
++
+ def test_async_support(testdir):
+     pytest.importorskip("unittest.async_case")
+ 
