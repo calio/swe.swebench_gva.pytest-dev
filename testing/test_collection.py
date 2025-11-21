@@ -1256,6 +1256,26 @@ def test_collect_sub_with_symlinks(use_pkg, testdir):
     )
 
 
+def test_collect_symlink_dir(testdir):
+    """Symlinked directories should be followed and collected."""
+    real_dir = testdir.mkdir("real_tests")
+    real_dir.join("test_real.py").write("def test_real(): pass")
+
+    # Create a symlink to the directory
+    symlink_dir = testdir.tmpdir.join("symlink_tests")
+    symlink_or_skip(real_dir, symlink_dir)
+
+    # Collect from the symlinked directory
+    result = testdir.runpytest("-v", str(symlink_dir))
+    result.stdout.fnmatch_lines(
+        [
+            "symlink_tests/test_real.py::test_real PASSED*",
+            "*1 passed in*",
+        ]
+    )
+    assert result.ret == 0
+
+
 def test_collector_respects_tbstyle(testdir):
     p1 = testdir.makepyfile("assert 0")
     result = testdir.runpytest(p1, "--tb=native")
