@@ -308,3 +308,23 @@ def test_log_report_captures_according_to_config_option_upon_failure(
         ["*Print message*", "*INFO log message*", "*WARNING log message*"]
     )
     assert result.ret == 1
+
+
+def test_caplog_get_records_consistency_after_clear(caplog) -> None:
+    """Test that caplog.get_records() and caplog.records stay in sync after clear().
+    
+    This is a regression test for issue where caplog.get_records() gets decoupled
+    from actual caplog records when caplog.clear() is called.
+    """
+    def verify_consistency() -> None:
+        assert caplog.get_records("call") == caplog.records, \
+            f"get_records('call')={caplog.get_records('call')} != records={caplog.records}"
+
+    caplog.set_level(logging.INFO)
+    verify_consistency()
+    logger.info("test message")
+    verify_consistency()
+    caplog.clear()
+    verify_consistency()  # This should pass - both should be empty
+    logger.info("another message")
+    verify_consistency()  # This should pass - both should have the new message
