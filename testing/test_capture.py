@@ -912,6 +912,19 @@ class TestFDCapture:
         cap.done()
         assert s == "hello\n"
 
+    def test_carriage_return_preserved(self):
+        """Test that carriage returns are preserved in captured output.
+        
+        Regression test for issue where capfd.readouterr() was converting
+        carriage returns (\r) to newlines (\n) in pytest 6.0.0rc1.
+        """
+        cap = capture.FDCapture(2)
+        cap.start()
+        os.write(2, b"test\r")
+        s = cap.snap()
+        cap.done()
+        assert s == "test\r", f"Expected 'test\\r', got {repr(s)}"
+
     def test_stdin(self):
         cap = capture.FDCapture(0)
         cap.start()
