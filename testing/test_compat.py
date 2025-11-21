@@ -1,10 +1,12 @@
 import sys
 from functools import wraps
+from unittest.mock import patch
 
 import pytest
 from _pytest.compat import _PytestWrapper
 from _pytest.compat import get_real_func
 from _pytest.compat import is_generator
+from _pytest.compat import num_mock_patch_args
 from _pytest.compat import safe_getattr
 from _pytest.compat import safe_isclass
 from _pytest.outcomes import OutcomeException
@@ -147,3 +149,42 @@ def test_safe_isclass():
             assert False, "Should be ignored"
 
     assert safe_isclass(CrappyClass()) is False
+
+
+def test_num_mock_patch_args():
+    """Test that num_mock_patch_args works with various patch types"""
+    # Test with DEFAULT sentinel (no new parameter)
+    @patch(target="os.path.exists")
+    def test_with_default():
+        pass
+
+    assert num_mock_patch_args(test_with_default) == 1
+
+    # Test with regular value
+    @patch(target="os.path.exists", new=42)
+    def test_with_value():
+        pass
+
+    assert num_mock_patch_args(test_with_value) == 0
+
+    # Test with attribute_name set (should not count)
+    @patch("os.path.exists", new=42)
+    def test_with_attribute():
+        pass
+
+    assert num_mock_patch_args(test_with_attribute) == 0
+
+
+def test_num_mock_patch_args_with_array_like():
+    """Test that num_mock_patch_args works with array-like objects (e.g., numpy arrays)"""
+    pytest.importorskip("numpy")
+    import numpy as np
+
+    # Test with numpy array - this should not raise ValueError
+    @patch(target="os.path.exists", new=np.array([-5.5, 3.0]))
+    def test_with_numpy_array():
+        pass
+
+    # Should not raise ValueError
+    result = num_mock_patch_args(test_with_numpy_array)
+    assert result == 0
