@@ -1109,3 +1109,52 @@ def test_marker_expr_eval_failure_handling(pytester: Pytester, expr) -> None:
     result = pytester.runpytest(foo, "-m", expr)
     result.stderr.fnmatch_lines([expected])
     assert result.ret == ExitCode.USAGE_ERROR
+
+
+def test_marks_from_multiple_inheritance(pytester: Pytester) -> None:
+    """Test that marks from multiple base classes are collected (issue #10356)."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.mark.foo
+        class Foo:
+            pass
+
+        @pytest.mark.bar
+        class Bar:
+            pass
+
+        class TestDings(Foo, Bar):
+            def test_dings(self):
+                pass
+        """
+    )
+    result = pytester.runpytest("--collect-only", "-q")
+    # Both markers should be present in the collected test
+    result.stdout.fnmatch_lines(["*foo*bar*"])
+
+
+def test_marks_from_multiple_inheritance_with_parametrize(pytester: Pytester) -> None:
+    """Test that marks from multiple base classes work with parametrize."""
+    pytester.makepyfile(
+        """
+        import pytest
+
+        @pytest.mark.foo
+        class Foo:
+            pass
+
+        @pytest.mark.bar
+        class Bar:
+            pass
+
+        class TestDings(Foo, Bar):
+            @pytest.mark.parametrize("x", [1, 2])
+            def test_dings(self, x):
+                assert x in [1, 2]
+        """
+    )
+    result = pytester.runpytest("-v")
+    result.stdout.fnmatch_lines(["*test_dings*PASSED*", "*test_dings*PASSED*"])
+    assert result.ret == 0
