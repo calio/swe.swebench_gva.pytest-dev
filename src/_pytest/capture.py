@@ -447,6 +447,19 @@ class EncodedFile(object):
         """Ensure that file.name is a string."""
         return repr(self.buffer)
 
+    @property
+    def mode(self):
+        """Return the mode without the binary flag.
+        
+        EncodedFile only accepts text (str), not bytes, so we need to
+        return a text mode even though the underlying buffer is binary.
+        This prevents external libraries from checking the mode and
+        attempting to write bytes to this file object.
+        """
+        mode = self.buffer.mode
+        # Remove 'b' from the mode string to indicate text mode
+        return mode.replace("b", "")
+
     def __getattr__(self, name):
         return getattr(object.__getattribute__(self, "buffer"), name)
 
